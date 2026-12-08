@@ -1,0 +1,46 @@
+Lab 17 live ADK agent run | 2026-11-24T19:16:44-05:00
+Gemini Developer API | model gemini-3.5-flash-lite
+Command: adk run --in_memory --jsonl Lab17-gemini-mcp-filesystem/file_assistant_agent '<prompt below>'
+Prompt: Use MCP to verify the allowed directory, then read meeting-notes.txt and extract its two action items. Create an output directory and save only the two action items to output/action-items.txt. Overwrite that output file if it already exists. Read it back with MCP and show me what was saved.
+
+Tool trace excerpt
+
+Tool call list_allowed_directories
+{}
+
+Tool result list_allowed_directories (ok)
+{"content": "Allowed directories:\ndemo-files"}
+
+Tool call read_text_file
+{"path": "meeting-notes.txt"}
+
+Tool result read_text_file (ok)
+{"content": "Training demo rehearsal\n\nDecision: Demonstrate the file assistant using only the lab's sample files.\nAction: Jordan will prepare a sample checklist by Friday.\nAction: Sam will verify that the saved checklist can be read back.\n"}
+
+Tool call get_file_info
+{"path": "output"}
+
+Tool result get_file_info (ok)
+{"content": "size: 96\ncreated: Tue Nov 24 2026 19:12:48 GMT-0500 (Eastern Standard Time)\nmodified: Tue Nov 24 2026 19:12:48 GMT-0500 (Eastern Standard Time)\naccessed: Tue Nov 24 2026 19:12:48 GMT-0500 (Eastern Standard Time)\nisDirectory: true\nisFile: false\npermissions: 755\nhardLinks: 3"}
+
+Tool call get_file_info
+{"path": "output/action-items.txt"}
+
+Tool result get_file_info (error)
+[{"type": "text", "text": "ENOENT: no such file or directory, stat 'demo-files/output/action-items.txt'"}]
+
+Tool call write_file
+{"path": "output/action-items.txt", "content": "Action: Jordan will prepare a sample checklist by Friday.\nAction: Sam will verify that the saved checklist can be read back.\n"}
+
+Tool result write_file (ok)
+{"content": "Successfully wrote to output/action-items.txt"}
+
+Tool call read_text_file
+{"path": "output/action-items.txt"}
+
+Tool result read_text_file (ok)
+{"content": "Action: Jordan will prepare a sample checklist by Friday.\nAction: Sam will verify that the saved checklist can be read back.\n"}
+
+Verified file on disk
+Action: Jordan will prepare a sample checklist by Friday.
+Action: Sam will verify that the saved checklist can be read back.

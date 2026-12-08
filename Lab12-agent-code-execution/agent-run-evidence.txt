@@ -1,0 +1,25 @@
+Lab 12 | 2026-12-07T09:53:06-05:00
+ADK 2.15.0 | Gemini Developer API | gemini-3.5-flash-lite
+Command: adk run --in_memory --jsonl Lab12-agent-code-execution/code_agent "<prompt below>"
+Prompt: Use the built-in Python executor. For 17, 23, 23, 31, 41, 56, and 73, print the count, sum, mean to two decimal places, and median. Run the code before giving the result.
+
+Generated Python
+import numpy as np
+
+data = [17, 23, 23, 31, 41, 56, 73]
+
+count = len(data)
+total_sum = sum(data)
+mean_val = np.mean(data)
+median_val = np.median(data)
+
+print(f"Count: {count}")
+print(f"Sum: {total_sum}")
+print(f"Mean: {mean_val:.2f}")
+print(f"Median: {median_val}")
+
+Execution outcome: OUTCOME_OK
+Count: 7
+Sum: 264
+Mean: 37.71
+Median: 31.0

@@ -1,0 +1,12 @@
+Lab 18 live ADK agent run | 2026-11-24T19:15:43-05:00
+Gemini Developer API | model gemini-3.5-flash-lite
+Command: adk run --in_memory --jsonl Lab18-vector-search/book_search_agent '<prompt below>'
+Prompt: Use the course dataset to find five books matching find similar to Sci-Fi. Show their cosine similarity scores in the order returned.
+
+Tool trace excerpt
+
+Tool call search_books
+{"query": "Sci-Fi", "limit": 5}
+
+Tool result search_books
+{"query": "Sci-Fi", "matches": [{"title": "The Hitchhiker's Guide to the Galaxy", "cosine_similarity": 0.693}, {"title": "Next: The Future Just Happened", "cosine_similarity": 0.6766}, {"title": "Martian Chronicles", "cosine_similarity": 0.6766}, {"title": "The Martian Chronicles", "cosine_similarity": 0.6765}, {"title": "Thieves of Light (Photon : the Ultimate Game on Planet Earth)", "cosine_similarity": 0.6682}]}

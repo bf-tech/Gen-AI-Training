@@ -1,0 +1,13 @@
+Lab 10 | 2026-12-07T21:57:59-05:00
+ADK 2.15.0 | Gemini Developer API | gemini-3.5-flash-lite
+Tool trace from one conversation. The weather reports use the course fixtures.
+
+Prompt: Show the sample weather for Toronto in Celsius, Fahrenheit, and Kelvin. Use your tools.
+Call get_weather {"city": "Toronto"}
+Result get_weather {"report": "Sunny, 72°F (22°C). Light breeze from the west."}
+Call get_temperature_unit_conversion {"celsius": 22}
+Result get_temperature_unit_conversion {"celsius": 22, "fahrenheit": 71.6, "kelvin": 295.15}
+
+Prompt: How about Vancouver? Use the same sample weather tool.
+Call get_weather {"city": "Vancouver"}
+Result get_weather {"status": "error", "message": "Weather data not available for 'Vancouver'. Available cities: Toronto, New York, London, Paris, Sydney."}

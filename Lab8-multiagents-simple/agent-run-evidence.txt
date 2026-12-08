@@ -1,0 +1,20 @@
+Lab 8 | 2026-12-07T22:10:48-05:00
+ADK 2.15.0 | Gemini Developer API | gemini-3.6-flash
+Prompt: Research how eclipses differ from transits in astronomy. Use the research tool, then give a short sourced summary.
+
+Call (researcher) search_wikipedia {"query": "Eclipse"}
+Call (researcher) search_wikipedia {"query": "Astronomical transit"}
+Result search_wikipedia
+  Eclipse | https://en.wikipedia.org/wiki/Eclipse
+  Solar eclipse | https://en.wikipedia.org/wiki/Solar_eclipse
+  Lunar eclipse | https://en.wikipedia.org/wiki/Lunar_eclipse
+Result search_wikipedia
+  Astronomical transit | https://en.wikipedia.org/wiki/Astronomical_transit
+  Transit of Venus | https://en.wikipedia.org/wiki/Transit_of_Venus
+  Transit of Mercury | https://en.wikipedia.org/wiki/Transit_of_Mercury
+
+Session update (researcher): research_findings
+Final response (summarizer) cited:
+  https://en.wikipedia.org/wiki/Astronomical_transit
+  https://en.wikipedia.org/wiki/Eclipse
+  https://en.wikipedia.org/wiki/Lunar_eclipse

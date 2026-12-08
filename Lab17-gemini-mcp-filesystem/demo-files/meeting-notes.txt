@@ -1,0 +1,5 @@
+Training demo rehearsal
+
+Decision: Demonstrate the file assistant using only the lab's sample files.
+Action: Jordan will prepare a sample checklist by Friday.
+Action: Sam will verify that the saved checklist can be read back.

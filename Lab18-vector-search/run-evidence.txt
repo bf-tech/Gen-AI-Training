@@ -1,0 +1,26 @@
+Lab 18 local run | 2026-11-24T18:50:35-05:00
+Python 3.13.3 | FastEmbed 0.9.1 | Qdrant client 1.20.0
+Dataset: books.txt | SHA-256: af5162b1ea37ac3b057ff44ff9bb86b149811c5caff5fa28d81bf8cab7ed690d
+Embedding model: BAAI/bge-small-en-v1.5
+Indexed 499 of 499 titles with 384 dimensions each.
+
+Query: find similar to Sci-Fi
+1. The Hitchhiker's Guide to the Galaxy (cosine similarity 0.6979)
+2. Martian Chronicles (cosine similarity 0.6557)
+3. Interesting Times: A Novel of Discworld (cosine similarity 0.6509)
+4. The Martian Chronicles (cosine similarity 0.6393)
+5. Solv-A-Crime Puzzles (Dover Game and Puzzle Activity Books) (cosine similarity 0.6343)
+
+Query: books about ancient Egypt and burial practices
+1. Urn Burial (cosine similarity 0.6847)
+2. The Rivan Codex : Ancient Texts of THE BELGARIAD and THE MALLOREON (cosine similarity 0.6819)
+3. The Western Mysteries: An Encyclopedic Guide to the Sacred Languages &amp; Magickal Systems of the World : The Key of It All, Book II (Key of It All) (cosine similarity 0.6776)
+4. Little Altars Everywhere: A Novel (cosine similarity 0.6579)
+5. Left Behind: A Novel of the Earth's Last Days (Left Behind No. 1) (cosine similarity 0.6511)
+
+Query: Classical Mythology
+1. Classical Mythology (cosine similarity 1.0000)
+2. The Rivan Codex : Ancient Texts of THE BELGARIAD and THE MALLOREON (cosine similarity 0.7078)
+3. The Green Man : Tales from the Mythic Forest (cosine similarity 0.6671)
+4. The Western Mysteries: An Encyclopedic Guide to the Sacred Languages &amp; Magickal Systems of the World : The Key of It All, Book II (Key of It All) (cosine similarity 0.6416)
+5. Pool of Radiance: The Ruins of Myth Drannor (Forgotten Realms) (cosine similarity 0.6408)

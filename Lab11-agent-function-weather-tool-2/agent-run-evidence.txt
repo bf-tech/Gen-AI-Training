@@ -1,0 +1,19 @@
+Lab 11 | 2026-12-07T21:58:35-05:00
+ADK 2.15.0 | Gemini Developer API | gemini-3.5-flash-lite
+Tool trace from one conversation. The weather reports use the course fixtures.
+
+Prompt: Show the sample weather for London in Celsius, Fahrenheit, and Kelvin. Use your tools.
+Call get_weather {"city": "London"}
+Result get_weather {"status": "success", "report": "Clear skies. Humidity at 45%.", "temperature_celsius": 20.0}
+Call get_temperature_unit_conversion {"celsius": 20}
+Result get_temperature_unit_conversion {"celsius": 20, "fahrenheit": 68.0, "kelvin": 293.15}
+
+Prompt: Now show the sample weather for Sydney in all three units.
+Call get_weather {"city": "Sydney"}
+Result get_weather {"status": "success", "report": "Warm. UV index is high.", "temperature_celsius": 28.0}
+Call get_temperature_unit_conversion {"celsius": 28}
+Result get_temperature_unit_conversion {"celsius": 28, "fahrenheit": 82.4, "kelvin": 301.15}
+
+Prompt: How about Vancouver? Use the same sample weather tool.
+Call get_weather {"city": "Vancouver"}
+Result get_weather {"status": "error", "message": "Weather data not available for 'Vancouver'. Available cities: Toronto, New York, London, Paris, Sydney."}
