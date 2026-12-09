@@ -3,7 +3,5 @@
 .adk/
 .env
 .env.*
-!.env.example
 __pycache__/
 *.py[cod]
-Lab17-gemini-mcp-filesystem/demo-files/output/

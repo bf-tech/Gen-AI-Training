@@ -1,0 +1,22 @@
+Final Weather Assessment | 2026-12-09T16:02:57-05:00
+Live Gemini Developer API check | gemini-3.5-flash-lite | ADK google_search
+
+Prompt: Check Toronto, Ontario, Canada. Report current observed weather, the temperature in all three units, relative humidity, and advice.
+Gemini resolved the location. Google Search returned HTTP 429 RESOURCE_EXHAUSTED. The response contained no grounded weather observation. The conversion and advice tools were skipped.
+
+Orchestrator reply
+**Toronto, Ontario, Canada**
+
+- **Air temperature** Unavailable. Fahrenheit and Kelvin unavailable.
+- **Relative humidity** Unavailable
+- **Conditions** Unavailable
+- **Observation time** Unavailable
+- **Sources** Unavailable
+
+**Advice from the synthetic mock dataset**
+Advice is unavailable because one or more weather readings are missing.
+
+**Limitations**
+- Google Search did not complete (HTTP 429 RESOURCE_EXHAUSTED).
+
+Separate ADK Search probe using gemini-2.5-flash-lite returned HTTP 404 NOT_FOUND.

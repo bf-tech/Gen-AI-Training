@@ -1,0 +1,45 @@
+Final Weather Assessment | 2026-12-09T16:14:36-05:00
+Controlled verification with Gemini responses replaced by fixtures.
+Command: python -m unittest discover -s tests -v
+
+test_boundary_and_humidity_difference (test_assessment.ToolTests.test_boundary_and_humidity_difference) ... ok
+test_invalid_conversions (test_assessment.ToolTests.test_invalid_conversions) ... ok
+test_known_conversions (test_assessment.ToolTests.test_known_conversions) ... ok
+test_search_metadata_and_staleness_required (test_assessment.ToolTests.test_search_metadata_and_staleness_required) ... ok
+test_unsupported_condition_and_unreadable_file (test_assessment.ToolTests.test_unsupported_condition_and_unreadable_file) ... ok
+test_advisor_failure_keeps_observation_and_conversion (test_assessment.WorkflowTests.test_advisor_failure_keeps_observation_and_conversion) ... ok
+test_matching_advice_then_fresh_city_without_match (test_assessment.WorkflowTests.test_matching_advice_then_fresh_city_without_match) ... ok
+test_missing_and_ambiguous_location_then_clarification (test_assessment.WorkflowTests.test_missing_and_ambiguous_location_then_clarification) ... ok
+test_missing_measurements_skip_calculation_and_advice (test_assessment.WorkflowTests.test_missing_measurements_skip_calculation_and_advice) ... ok
+test_search_failure_reports_error (test_assessment.WorkflowTests.test_search_failure_reports_error) ... ok
+Ran 10 tests in 0.260s
+OK
+
+Example replies from a controlled conversation (simulated observations)
+
+Prompt: What is the weather in London, UK?
+**London, United Kingdom**
+
+- **Air temperature** 10 °C, 50 °F, 283.15 K
+- **Relative humidity** 72%
+- **Conditions** Light rain
+- **Observation time** 2026-12-09T21:14:36Z
+- **Source** [Fixture station](https://weather.example.test/london)
+
+**Advice from the synthetic mock dataset**
+Cool to mild and wet. Wear a waterproof jacket and carry an umbrella.
+
+Prompt: Now check Sydney, Australia.
+**Sydney, Australia**
+
+- **Air temperature** 25 °C, 77 °F, 298.15 K
+- **Relative humidity** 47%
+- **Conditions** Overcast
+- **Observation time** Unavailable
+- **Source** [Fixture station](https://weather.example.test/sydney)
+
+**Advice from the synthetic mock dataset**
+No matching advice is available.
+
+Prompt: Which city?
+Which city and country should I check?

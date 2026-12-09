@@ -1,6 +1,0 @@
-Lab 18 Cloud Storage run | 2026-11-24T18:52:34-0500
-Created a private Standard Cloud Storage bucket in us-central1.
-Uploaded books.txt and downloaded it to a temporary path.
-cmp verified the downloaded file was byte-for-byte identical.
-SHA-256 af5162b1ea37ac3b057ff44ff9bb86b149811c5caff5fa28d81bf8cab7ed690d
-Deleted the object and temporary bucket after verification.
