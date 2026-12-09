@@ -1,18 +1,23 @@
-Final Weather Assessment | 2026-12-09T16:14:36-05:00
-Controlled verification with Gemini responses replaced by fixtures.
+Final Weather Assessment | 2026-12-09T16:40:06-05:00
+Controlled verification with model or weather service responses replaced by fixtures.
 Command: python -m unittest discover -s tests -v
 
 test_boundary_and_humidity_difference (test_assessment.ToolTests.test_boundary_and_humidity_difference) ... ok
+test_geocoder_respects_region_and_detects_ambiguity (test_assessment.ToolTests.test_geocoder_respects_region_and_detects_ambiguity) ... ok
 test_invalid_conversions (test_assessment.ToolTests.test_invalid_conversions) ... ok
 test_known_conversions (test_assessment.ToolTests.test_known_conversions) ... ok
 test_search_metadata_and_staleness_required (test_assessment.ToolTests.test_search_metadata_and_staleness_required) ... ok
+test_station_humidity_and_conditions (test_assessment.ToolTests.test_station_humidity_and_conditions) ... ok
+test_station_selection_prefers_complete_nearby_report (test_assessment.ToolTests.test_station_selection_prefers_complete_nearby_report) ... ok
+test_station_selection_uses_distance_and_freshness (test_assessment.ToolTests.test_station_selection_uses_distance_and_freshness) ... ok
 test_unsupported_condition_and_unreadable_file (test_assessment.ToolTests.test_unsupported_condition_and_unreadable_file) ... ok
 test_advisor_failure_keeps_observation_and_conversion (test_assessment.WorkflowTests.test_advisor_failure_keeps_observation_and_conversion) ... ok
 test_matching_advice_then_fresh_city_without_match (test_assessment.WorkflowTests.test_matching_advice_then_fresh_city_without_match) ... ok
 test_missing_and_ambiguous_location_then_clarification (test_assessment.WorkflowTests.test_missing_and_ambiguous_location_then_clarification) ... ok
 test_missing_measurements_skip_calculation_and_advice (test_assessment.WorkflowTests.test_missing_measurements_skip_calculation_and_advice) ... ok
 test_search_failure_reports_error (test_assessment.WorkflowTests.test_search_failure_reports_error) ... ok
-Ran 10 tests in 0.260s
+test_station_path_passes_observation_to_converter_and_advisor (test_assessment.WorkflowTests.test_station_path_passes_observation_to_converter_and_advisor) ... ok
+Ran 15 tests in 0.220s
 OK
 
 Example replies from a controlled conversation (simulated observations)
@@ -23,7 +28,7 @@ Prompt: What is the weather in London, UK?
 - **Air temperature** 10 °C, 50 °F, 283.15 K
 - **Relative humidity** 72%
 - **Conditions** Light rain
-- **Observation time** 2026-12-09T21:14:36Z
+- **Observation time** 2026-12-09T21:40:06Z
 - **Source** [Fixture station](https://weather.example.test/london)
 
 **Advice from the synthetic mock dataset**
@@ -41,5 +46,5 @@ Prompt: Now check Sydney, Australia.
 **Advice from the synthetic mock dataset**
 No matching advice is available.
 
-Prompt: Which city?
+Prompt: What is the weather like?
 Which city and country should I check?

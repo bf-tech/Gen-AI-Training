@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import patch
 
+import httpx
 from google.adk.models.base_llm import BaseLlm
 from google.adk.models.llm_response import LlmResponse
 from google.adk.runners import InMemoryRunner
@@ -14,6 +15,7 @@ from google.genai.errors import ClientError
 from weather_assistant import advice
 from weather_assistant.agent import LocationDecision, build_agent
 from weather_assistant.research import ResearchAgent, research_instruction, validated_reading
+from weather_assistant.stations import matching_city, nearest_observation, relative_humidity, weather_conditions
 from weather_assistant.temperature import convert_temperature
 
 
@@ -55,6 +57,43 @@ class ToolTests(TestCase):
         stale = validated_reading(reading, {"https://weather.example.test": "Fixture"}, now)
         self.assertIsNone(stale.temperature_celsius)
         self.assertIn("outside", stale.notes[0])
+
+    def test_station_humidity_and_conditions(self):
+        self.assertEqual(relative_humidity(10, 10), 100)
+        self.assertAlmostEqual(relative_humidity(10, 8), 87.4, delta=0.2)
+        self.assertIsNone(relative_humidity(10, None))
+        self.assertIsNone(relative_humidity(10, 12))
+        self.assertEqual(weather_conditions({"wxString": "-SHRA", "cover": "OVC"}), "Rain showers")
+        self.assertEqual(weather_conditions({"cover": "OVC"}), "Overcast")
+        self.assertEqual(weather_conditions({"rawOb": "METAR YSSY 092200Z CAVOK"}), "Ceiling and visibility OK")
+        self.assertIsNone(weather_conditions({"cover": "unknown"}))
+
+    def test_station_selection_uses_distance_and_freshness(self):
+        now = datetime(2026, 12, 9, 21, tzinfo=timezone.utc)
+        rows = [
+            {"icaoId": "AAAA", "lat": 43.7, "lon": -79.4, "obsTime": (now - timedelta(hours=4)).timestamp()},
+            {"icaoId": "BBBB", "lat": 43.95, "lon": -79.4, "obsTime": now.timestamp()},
+            {"icaoId": "CCCC", "lat": 43.73, "lon": -79.4, "obsTime": (now - timedelta(hours=1)).timestamp()},
+        ]
+        closest, observed, _ = nearest_observation(rows, 43.7, -79.4, now)
+        self.assertEqual(closest["icaoId"], "CCCC")
+        self.assertEqual(observed, now - timedelta(hours=1))
+        self.assertIsNone(nearest_observation(rows[:1], 43.7, -79.4, now))
+
+    def test_station_selection_prefers_complete_nearby_report(self):
+        now = datetime(2026, 12, 9, 21, tzinfo=timezone.utc)
+        incomplete = {"icaoId": "AAAA", "lat": 43.7, "lon": -79.4, "obsTime": now.timestamp(), "temp": 5}
+        complete = {**incomplete, "icaoId": "BBBB", "lat": 43.75, "dewp": 2, "cover": "CLR"}
+        selected, _, _ = nearest_observation([incomplete, complete], 43.7, -79.4, now)
+        self.assertEqual(selected["icaoId"], "BBBB")
+
+    def test_geocoder_respects_region_and_detects_ambiguity(self):
+        results = [
+            {"name": "Springfield", "admin1": "Illinois", "country_code": "US", "population": 110000},
+            {"name": "Springfield", "admin1": "Missouri", "country_code": "US", "population": 170000},
+        ]
+        self.assertEqual(matching_city(results, {"city": "Springfield", "country_code": "US"}), (None, True))
+        self.assertEqual(matching_city(results, {"city": "Springfield", "region": "Illinois"}), (results[0], False))
 
 
 class SearchFixture(BaseLlm):
@@ -178,4 +217,35 @@ class WorkflowTests(IsolatedAsyncioTestCase):
                 events = await runner.run_debug("London, UK", quiet=True)
         answer = self.final_answer(events)
         for value in ("10 °C", "50 °F", "72%", "weather.example.test/london", "dataset could not be read"):
+            self.assertIn(value, answer)
+
+    async def test_station_path_passes_observation_to_converter_and_advisor(self):
+        observed_at = datetime.now(timezone.utc).replace(microsecond=0)
+        original_client = httpx.AsyncClient
+
+        def fixture(request):
+            if request.url.host == "geocoding-api.open-meteo.com":
+                self.assertEqual(request.url.params["name"], "London")
+                return httpx.Response(200, json={"results": [{
+                    "name": "London", "country": "United Kingdom", "latitude": 51.5, "longitude": -0.12,
+                }]})
+            self.assertEqual(request.url.host, "aviationweather.gov")
+            self.assertIn("bbox", request.url.params)
+            return httpx.Response(200, json=[{
+                "icaoId": "EGLL", "name": "Heathrow", "lat": 51.47, "lon": -0.45,
+                "obsTime": observed_at.timestamp(), "temp": 10, "dewp": 8, "wxString": "-RA",
+            }])
+
+        with patch.dict("os.environ", {"WEATHER_SOURCE": "station"}), patch(
+            "weather_assistant.stations.httpx.AsyncClient",
+            side_effect=lambda **kwargs: original_client(transport=httpx.MockTransport(fixture), **kwargs),
+        ):
+            async with InMemoryRunner(agent=build_agent(location_resolver=location_fixture)) as runner:
+                events = await runner.run_debug("London, UK", quiet=True)
+
+        self.assertEqual([name for _, name, _ in self.tool_calls(events)],
+                         ["get_station_observation", "convert_temperature", "select_advice"])
+        answer = self.final_answer(events)
+        for value in ("10 °C", "50 °F", "283.15 K", "87.4%", "Rain", "Heathrow",
+                      observed_at.isoformat(), "ids=EGLL", "waterproof jacket"):
             self.assertIn(value, answer)

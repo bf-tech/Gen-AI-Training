@@ -1,22 +1,88 @@
-Final Weather Assessment | 2026-12-09T16:02:57-05:00
-Live Gemini Developer API check | gemini-3.5-flash-lite | ADK google_search
+Final Weather Assessment | 2026-12-09T16:39:43-05:00
+Live ADK session | Gemini location resolution | Open-Meteo geocoding | NOAA METAR observations
 
-Prompt: Check Toronto, Ontario, Canada. Report current observed weather, the temperature in all three units, relative humidity, and advice.
-Gemini resolved the location. Google Search returned HTTP 429 RESOURCE_EXHAUSTED. The response contained no grounded weather observation. The conversion and advice tools were skipped.
+Prompt: Check Toronto, Ontario, Canada. Report the current observed weather and advice.
+Tool call (researcher) get_station_observation {"location": {"city": "Toronto", "region": "Ontario", "country": "Canada", "country_code": "CA"}}
+Observed METAR CYTZ | METAR CYTZ 092100Z AUTO 19008KT 9SM CLR 06/02 A3004 RMK SLP178
+Tool call (converter) convert_temperature {"celsius": 6.0}
+Tool result convert_temperature {"status": "success", "celsius": 6.0, "fahrenheit": 42.8, "kelvin": 279.15}
+Tool call (advisor) select_advice {"celsius": 6.0, "humidity_percent": 75.5, "conditions": "Clear skies"}
+Tool result select_advice {"status": "match", "row": 5, "advisory": "Cold but sunny. Wear a coat and consider layers that can be removed as it warms."}
 
 Orchestrator reply
 **Toronto, Ontario, Canada**
 
-- **Air temperature** Unavailable. Fahrenheit and Kelvin unavailable.
-- **Relative humidity** Unavailable
-- **Conditions** Unavailable
-- **Observation time** Unavailable
-- **Sources** Unavailable
+- **Air temperature** 6 °C, 42.8 °F, 279.15 K
+- **Relative humidity** 75.5%
+- **Conditions** Clear skies
+- **Observation time** 2026-12-09T21:00:00+00:00
+- **Observing station** Toronto/Bishop Arpt, ON, CA (CYTZ, 8.8 km from city centre)
+- **Source** [NOAA Aviation Weather Center METAR CYTZ](https://aviationweather.gov/api/site/metar?ids=CYTZ&format=json)
 
 **Advice from the synthetic mock dataset**
-Advice is unavailable because one or more weather readings are missing.
+Cold but sunny. Wear a coat and consider layers that can be removed as it warms.
 
 **Limitations**
-- Google Search did not complete (HTTP 429 RESOURCE_EXHAUSTED).
+- Relative humidity is estimated from the station's air temperature and dew point.
 
-Separate ADK Search probe using gemini-2.5-flash-lite returned HTTP 404 NOT_FOUND.
+
+Prompt: Now check Sydney, Australia.
+Tool call (researcher) get_station_observation {"location": {"city": "Sydney", "region": "New South Wales", "country": "Australia", "country_code": "AU"}}
+Observed METAR YSSY | METAR YSSY 092130Z 28008KT CAVOK 23/13 Q1010
+Tool call (converter) convert_temperature {"celsius": 23.0}
+Tool result convert_temperature {"status": "success", "celsius": 23.0, "fahrenheit": 73.4, "kelvin": 296.15}
+Tool call (advisor) select_advice {"celsius": 23.0, "humidity_percent": 53.3, "conditions": "Ceiling and visibility OK"}
+Tool result select_advice {"status": "no_match"}
+
+Orchestrator reply
+**Sydney, New South Wales, Australia**
+
+- **Air temperature** 23 °C, 73.4 °F, 296.15 K
+- **Relative humidity** 53.3%
+- **Conditions** Ceiling and visibility OK
+- **Observation time** 2026-12-09T21:30:00+00:00
+- **Observing station** Sydney Intl, NS, AU (YSSY, 9.2 km from city centre)
+- **Source** [NOAA Aviation Weather Center METAR YSSY](https://aviationweather.gov/api/site/metar?ids=YSSY&format=json)
+
+**Advice from the synthetic mock dataset**
+No matching advice is available.
+
+**Limitations**
+- Relative humidity is estimated from the station's air temperature and dew point.
+
+
+Prompt: Now check London, UK.
+Tool call (researcher) get_station_observation {"location": {"city": "London", "region": null, "country": "United Kingdom", "country_code": "GB"}}
+Observed METAR EGLC | METAR EGLC 092120Z AUTO 26010KT 9999 -RA OVC014 12/10 Q1022
+Tool call (converter) convert_temperature {"celsius": 12.0}
+Tool result convert_temperature {"status": "success", "celsius": 12.0, "fahrenheit": 53.6, "kelvin": 285.15}
+Tool call (advisor) select_advice {"celsius": 12.0, "humidity_percent": 87.6, "conditions": "Rain"}
+Tool result select_advice {"status": "match", "row": 10, "advisory": "Cool to mild and wet. Wear a waterproof jacket and carry an umbrella."}
+
+Orchestrator reply
+**London, United Kingdom**
+
+- **Air temperature** 12 °C, 53.6 °F, 285.15 K
+- **Relative humidity** 87.6%
+- **Conditions** Rain
+- **Observation time** 2026-12-09T21:20:00+00:00
+- **Observing station** London City Arpt, EN, GB (EGLC, 12.5 km from city centre)
+- **Source** [NOAA Aviation Weather Center METAR EGLC](https://aviationweather.gov/api/site/metar?ids=EGLC&format=json)
+
+**Advice from the synthetic mock dataset**
+Cool to mild and wet. Wear a waterproof jacket and carry an umbrella.
+
+**Limitations**
+- Relative humidity is estimated from the station's air temperature and dew point.
+
+
+Prompt: What is the weather like?
+
+Orchestrator reply
+Could you please specify the city and location you would like the weather for?
+
+
+Prompt: What is the weather in Springfield?
+
+Orchestrator reply
+Which Springfield? Please provide a state or country.

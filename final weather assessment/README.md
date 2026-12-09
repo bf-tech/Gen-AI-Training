@@ -5,7 +5,7 @@ The application extends Lab 11's weather lookup and conversion pattern into four
 | Agent | Responsibility |
 | --- | --- |
 | Orchestrator | Resolves the city, requests clarification when needed, runs the specialists in order, and formats the only user-facing reply. |
-| Researcher | Uses ADK `google_search` to obtain a current observation and collects the links returned in grounding metadata. |
+| Researcher | Calls an ADK tool that resolves the city to coordinates and obtains a recent NOAA weather station observation. |
 | Converter | Calls the Python function in `temperature.py` with the researched Celsius reading. |
 | Advisor | Calls `select_advice` with temperature, humidity, and conditions, then returns the matching text from the supplied JSON. |
 
@@ -13,7 +13,11 @@ The orchestrator calls the researcher, converter, and advisor in that order. The
 
 ## Observation and conversion
 
-The researcher requests measurements from the same current observation. Missing measurements remain unavailable. Results require Google Search grounding links. When an observation timestamp is available, the app rejects readings older than three hours or more than ten minutes in the future. A missing timestamp is shown as unavailable.
+The default research source is NOAA Aviation Weather Center METAR station reports. Open-Meteo geocoding resolves the city coordinates. Within 50 km, the tool prefers the closest station with temperature, dew point, and conditions. If no complete report is available, it uses the closest recent partial report. Reports older than three hours or more than ten minutes in the future are excluded. [Open-Meteo geocoding](https://open-meteo.com/en/docs/geocoding-api) · [NOAA METAR API](https://aviationweather.gov/data/api/)
+
+All reported measurements come from one station report. The source link, station ID, distance, and UTC observation time accompany the result. Relative humidity is estimated from the reported air temperature and dew point. Conditions come from the METAR weather codes or sky cover. Missing values are shown as unavailable. [METAR fields](https://aviationweather.gov/help/data/) · [Relative humidity calculation](https://www.weather.gov/bgm/helpMeteorologicalCalculator)
+
+This source is an alternative to the challenge's Google Search requirement. The optional `WEATHER_SOURCE=google_search` mode retains the original ADK Google Search integration and requires a project with access to grounding.
 
 The converter computes `F = C × 1.8 + 32` and `K = C + 273.15`. Converted values use Python's `round` to two decimal places. The original Celsius reading is preserved. Invalid inputs include nonnumeric or nonfinite values, readings below absolute zero, and values that overflow during conversion. Missing Celsius skips the conversion call.
 
@@ -27,13 +31,13 @@ The converter computes `F = C × 1.8 + 32` and `K = C + 273.15`. Converted value
 
 ## Verification
 
-All 10 controlled tests passed. The suite covered conversion, a temperature boundary with different humidity, clarification, a fresh second city, no-match and missing-data paths, and tool failure. Its observations are fixtures. [Controlled test evidence](test-evidence.txt)
+The controlled suite passed tests for station selection, humidity derivation, conversion, advisory matching, clarification, missing data, and tool failures. The controlled observations use fixtures. [Controlled test evidence](test-evidence.txt)
 
-The live Gemini run resolved Toronto. Google Search returned HTTP 429 and supplied no observation, so the reply reported unavailable measurements and advice. A separate legacy-model search returned HTTP 404. Successful live retrieval remains pending a Search-enabled project. [Live API evidence](live-check.txt)
+The live run retrieved NOAA station observations for Toronto, Sydney, and London and passed the weather readings through the converter and advisor. Missing and ambiguous locations produced clarification questions. [Live API evidence](live-check.txt)
 
 ## Reproduction
 
-The commands use the `lab-submissions` repository root with the Python environment active. The tracked assessment `.env` is a template. The Gemini key comes from the private repository-root `.env` or the shell environment. A successful live observation requires a Gemini project with access to Google Search grounding. [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite)
+The commands use the `lab-submissions` repository root with the Python environment active. Gemini resolves location requests using the key in the private repository-root `.env` or shell environment. The default weather lookup uses the public geocoding and station APIs without another API key.
 
 ```bash
 uv pip install -r 'final weather assessment/requirements.txt'

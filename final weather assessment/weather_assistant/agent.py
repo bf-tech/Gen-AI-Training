@@ -17,7 +17,8 @@ from httpx import HTTPError
 from pydantic import BaseModel
 
 from .advice import select_advice
-from .research import ResearchAgent, research_instruction
+from .research import ResearchAgent, WeatherReading, research_instruction
+from .stations import get_station_observation
 from .temperature import convert_temperature
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
@@ -28,6 +29,7 @@ class LocationDecision(BaseModel):
     city: str | None = None
     region: str | None = None
     country: str | None = None
+    country_code: str | None = None
     clarification: str | None = None
 
 
@@ -39,7 +41,8 @@ async def resolve_location(request: str, pending: str, model: str) -> LocationDe
             contents=json.dumps({"request": request, "pending_clarification": pending}),
             config=types.GenerateContentConfig(
                 system_instruction=(
-                    "Extract the city and any known region and country for a weather lookup. "
+                    "Extract the city, region, country, and ISO two-letter country code when known. "
+                    "Use English place names. Omit unneeded subregions when the country identifies the city. "
                     "The current request takes priority. Use a pending request only to resolve "
                     "a geographic clarification, such as a reply with only a province. "
                     "For a missing or ambiguous city (for example, Springfield), return a short "
@@ -57,7 +60,7 @@ async def resolve_location(request: str, pending: str, model: str) -> LocationDe
 class WeatherToolAgent(BaseAgent):
     tool: FunctionTool
     argument_fields: dict[str, str]
-    result_field: str
+    result_field: str | None = None
 
     async def _run_async_impl(self, ctx):
         report = ctx.session.state["temp:report"]
@@ -82,18 +85,26 @@ class WeatherToolAgent(BaseAgent):
             response = types.FunctionResponse(id=call_id, name=self.tool.name, response=result)
             content = types.Content(role="user", parts=[types.Part(function_response=response)])
 
+        if self.result_field:
+            updates = {self.result_field: result}
+        elif result.get("status") == "error":
+            updates = {"notes": [*report["notes"], result["message"]]}
+        else:
+            updates = result
+
         yield Event(
             author=self.name,
             invocation_id=ctx.invocation_id,
             content=content,
-            actions=EventActions(state_delta={"temp:report": {**report, self.result_field: result}}),
+            actions=EventActions(state_delta={"temp:report": {**report, **updates}}),
         )
 
 
 def render_report(report: dict) -> str:
     conversion = report["conversion"]
     advice = report["advice"]
-    location = ", ".join(value for value in report["location"].values() if value)
+    location = ", ".join(report["location"][key] for key in ("city", "region", "country")
+                         if report["location"].get(key))
     temperature = report["temperature_celsius"]
     humidity = report["humidity_percent"]
     temperatures = "Unavailable" if temperature is None else f"{temperature:g} °C"
@@ -110,6 +121,9 @@ def render_report(report: dict) -> str:
         f"- **Conditions** {report['conditions'] or 'Unavailable'}",
         f"- **Observation time** {report['observed_at'] or 'Unavailable'}",
     ]
+    if station := report.get("station"):
+        label = station["name"] or station["id"]
+        lines.append(f"- **Observing station** {label} ({station['id']}, {station['distance_km']:g} km from city centre)")
     for source in report["sources"]:
         url = source["url"].replace(" ", "%20").replace("(", "%28").replace(")", "%29")
         title = source["title"].replace("[", "").replace("]", "")
@@ -154,15 +168,23 @@ class WeatherOrchestrator(BaseAgent):
             yield self.reply(ctx, question, {"pending_location_request": request or pending})
             return
 
+        location = decision.model_dump(exclude={"clarification"})
         yield Event(
             author=self.name,
             invocation_id=ctx.invocation_id,
             actions=EventActions(state_delta={
                 "pending_location_request": "",
-                "temp:location": decision.model_dump(exclude={"clarification"}),
+                "temp:location": location,
+                "temp:report": {"location": location, **WeatherReading().model_dump(mode="json"), "sources": []},
             }),
         )
-        for specialist in self.sub_agents:
+        researcher, converter, advisor = self.sub_agents
+        async for event in researcher.run_async(ctx):
+            yield event
+        if question := ctx.session.state["temp:report"].get("clarification"):
+            yield self.reply(ctx, question, {"pending_location_request": request or pending})
+            return
+        for specialist in (converter, advisor):
             async for event in specialist.run_async(ctx):
                 yield event
         yield self.reply(ctx, render_report(ctx.session.state["temp:report"]))
@@ -177,19 +199,28 @@ class WeatherOrchestrator(BaseAgent):
 
 
 def build_agent(researcher: BaseAgent | None = None, location_resolver=resolve_location) -> WeatherOrchestrator:
+    if researcher is None:
+        if os.getenv("WEATHER_SOURCE") == "google_search":
+            researcher = ResearchAgent(
+                name="researcher",
+                model=Gemini(model=MODEL, retry_options=types.HttpRetryOptions(attempts=1)),
+                instruction=research_instruction,
+                include_contents="none",
+                tools=[google_search],
+            )
+        else:
+            researcher = WeatherToolAgent(
+                name="researcher",
+                tool=FunctionTool(get_station_observation),
+                argument_fields={"location": "location"},
+            )
     return WeatherOrchestrator(
         name="orchestrator",
         description="Reports current weather, converted units, and optional synthetic advice.",
         model=MODEL,
         location_resolver=location_resolver,
         sub_agents=[
-            researcher or ResearchAgent(
-                name="researcher",
-                model=Gemini(model=MODEL, retry_options=types.HttpRetryOptions(attempts=1)),
-                instruction=research_instruction,
-                include_contents="none",
-                tools=[google_search],
-            ),
+            researcher,
             WeatherToolAgent(
                 name="converter",
                 tool=FunctionTool(convert_temperature),
