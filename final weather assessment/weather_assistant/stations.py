@@ -166,5 +166,4 @@ async def get_station_observation(location: dict) -> dict:
         "station": {"id": station, "name": record.get("name"), "distance_km": round(distance, 1)},
         "raw_metar": record.get("rawOb"),
         "sources": [{"url": f"{METAR_URL}?ids={station}&format=json", "title": f"NOAA Aviation Weather Center METAR {station}"}],
-        "notes": ["Relative humidity is estimated from the station's air temperature and dew point."] if humidity is not None else [],
     }

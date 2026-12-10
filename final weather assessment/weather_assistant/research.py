@@ -1,15 +1,17 @@
-import asyncio
 from datetime import datetime, timedelta, timezone
 import json
+from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
 from google.adk.agents import LlmAgent
 from google.adk.agents.readonly_context import ReadonlyContext
 from google.adk.events import Event, EventActions
-from google.genai.errors import APIError
-from httpx import HTTPError
+from google.adk.skills import load_skill_from_dir
+from google.adk.tools import FunctionTool, ToolContext
 from pydantic import AwareDatetime, BaseModel, Field
+
+from .stations import get_station_observation
 
 
 class WeatherReading(BaseModel):
@@ -20,8 +22,31 @@ class WeatherReading(BaseModel):
     notes: list[str] = Field(default_factory=list)
 
 
+async def read_station_observation(tool_context: ToolContext) -> dict:
+    """Fetch the latest nearby NOAA METAR for the city assigned to the researcher."""
+    # The tool owns the measurements. Gemini only decides to call it.
+    report = tool_context.state["temp:report"]
+    result = await get_station_observation(report["location"])
+    tool_context.state["temp:report"] = {**report, **result, "notes": result.get("notes", [])}
+    tool_context.actions.skip_summarization = True
+    return result
+
+
+def station_researcher(model) -> LlmAgent:
+    skill_dir = Path(__file__).parent / "skills" / "station-research"
+    return LlmAgent(
+        name="researcher",
+        model=model,
+        instruction=load_skill_from_dir(skill_dir).instructions,
+        include_contents="none",
+        disallow_transfer_to_parent=True,
+        disallow_transfer_to_peers=True,
+        tools=[FunctionTool(read_station_observation)],
+    )
+
+
 def research_instruction(context: ReadonlyContext) -> str:
-    location = json.dumps(context.state["temp:location"], ensure_ascii=False)
+    location = json.dumps(context.state["temp:report"]["location"], ensure_ascii=False)
     now = datetime.now(timezone.utc).isoformat(timespec="minutes")
     return f"""Use Google Search for the latest current weather observation for {location}.
 Current UTC time is {now}. Prefer a local weather station or official meteorological
@@ -60,37 +85,26 @@ class ResearchAgent(LlmAgent):
         sources: dict[str, str] = {}
         text = ""
         failure = None
-        try:
-            async with asyncio.timeout(40):
-                async for event in super()._run_async_impl(ctx):
-                    if event.error_code:
-                        failure = f"Google Search did not complete ({event.error_code})."
-                    if event.grounding_metadata and not event.partial:
-                        for chunk in event.grounding_metadata.grounding_chunks or []:
-                            web = chunk.web
-                            if web and web.uri and urlsplit(web.uri).scheme in {"http", "https"}:
-                                sources[web.uri] = web.title or "Weather source"
-                        yield Event(
-                            author=self.name,
-                            invocation_id=ctx.invocation_id,
-                            grounding_metadata=event.grounding_metadata,
-                        )
-                    if event.content and not event.partial:
-                        answer = "".join(part.text for part in event.content.parts or [] if part.text and not part.thought)
-                        if answer:
-                            text = answer
-        except APIError as error:
-            failure = f"Google Search did not complete (HTTP {error.code} {error.status or ''})."
-        except TimeoutError:
-            failure = "Google Search timed out."
-        except HTTPError:
-            failure = "Google Search could not be reached."
+        async for event in super()._run_async_impl(ctx):
+            if event.partial:
+                continue
+            if event.error_code:
+                failure = f"Google Search did not complete ({event.error_code})."
+            if metadata := event.grounding_metadata:
+                for chunk in metadata.grounding_chunks or []:
+                    web = chunk.web
+                    if web and web.uri and urlsplit(web.uri).scheme in {"http", "https"}:
+                        sources[web.uri] = web.title or "Weather source"
+                yield Event(author=self.name, invocation_id=ctx.invocation_id, grounding_metadata=metadata)
+            if event.content:
+                answer = "".join(part.text for part in event.content.parts or [] if part.text and not part.thought)
+                text = answer or text
 
         reading = WeatherReading(notes=[failure]) if failure else validated_reading(
             text, sources, datetime.now(timezone.utc)
         )
         report = {
-            "location": ctx.session.state["temp:location"],
+            "location": ctx.session.state["temp:report"]["location"],
             **reading.model_dump(mode="json"),
             "sources": [{"url": url, "title": title} for url, title in sources.items()],
         }

@@ -1,88 +1,77 @@
-Final Weather Assessment | 2026-12-09T16:39:43-05:00
-Live ADK session | Gemini location resolution | Open-Meteo geocoding | NOAA METAR observations
+Final Weather Assessment | 2026-12-09T19:19:40-05:00
+Live ADK session | Gemini Developer API | Open-Meteo geocoding | NOAA METAR
 
-Prompt: Check Toronto, Ontario, Canada. Report the current observed weather and advice.
-Tool call (researcher) get_station_observation {"location": {"city": "Toronto", "region": "Ontario", "country": "Canada", "country_code": "CA"}}
-Observed METAR CYTZ | METAR CYTZ 092100Z AUTO 19008KT 9SM CLR 06/02 A3004 RMK SLP178
-Tool call (converter) convert_temperature {"celsius": 6.0}
-Tool result convert_temperature {"status": "success", "celsius": 6.0, "fahrenheit": 42.8, "kelvin": 279.15}
-Tool call (advisor) select_advice {"celsius": 6.0, "humidity_percent": 75.5, "conditions": "Clear skies"}
+Prompt: Check Toronto, Ontario, Canada. Show current weather and clothing advice.
+Tool call (researcher) read_station_observation {}
+Observed METAR CYTZ | METAR CYTZ 100000Z AUTO 18007KT 9SM CLR 05/03 A3003 RMK SLP173
+Tool call (converter) convert_temperature {"celsius": 5.0}
+Tool result convert_temperature {"status": "success", "celsius": 5.0, "fahrenheit": 41.0, "kelvin": 278.15}
+Tool call (advisor) select_advice {"celsius": 5.0, "humidity_percent": 86.9, "conditions": "Clear skies"}
 Tool result select_advice {"status": "match", "row": 5, "advisory": "Cold but sunny. Wear a coat and consider layers that can be removed as it warms."}
 
 Orchestrator reply
 **Toronto, Ontario, Canada**
 
-- **Air temperature** 6 °C, 42.8 °F, 279.15 K
-- **Relative humidity** 75.5%
+- **Air temperature** 5 °C, 41 °F, 278.15 K
+- **Relative humidity** 86.9% (estimated from dew point)
 - **Conditions** Clear skies
-- **Observation time** 2026-12-09T21:00:00+00:00
+- **Observation time** 2026-12-10T00:00:00+00:00
 - **Observing station** Toronto/Bishop Arpt, ON, CA (CYTZ, 8.8 km from city centre)
 - **Source** [NOAA Aviation Weather Center METAR CYTZ](https://aviationweather.gov/api/site/metar?ids=CYTZ&format=json)
 
 **Advice from the synthetic mock dataset**
 Cold but sunny. Wear a coat and consider layers that can be removed as it warms.
 
-**Limitations**
-- Relative humidity is estimated from the station's air temperature and dew point.
-
-
 Prompt: Now check Sydney, Australia.
-Tool call (researcher) get_station_observation {"location": {"city": "Sydney", "region": "New South Wales", "country": "Australia", "country_code": "AU"}}
-Observed METAR YSSY | METAR YSSY 092130Z 28008KT CAVOK 23/13 Q1010
-Tool call (converter) convert_temperature {"celsius": 23.0}
-Tool result convert_temperature {"status": "success", "celsius": 23.0, "fahrenheit": 73.4, "kelvin": 296.15}
-Tool call (advisor) select_advice {"celsius": 23.0, "humidity_percent": 53.3, "conditions": "Ceiling and visibility OK"}
-Tool result select_advice {"status": "no_match"}
+Tool call (researcher) read_station_observation {}
+Observed METAR YSSY | METAR YSSY 100000Z 16012KT CAVOK 25/08 Q1011
+Tool call (converter) convert_temperature {"celsius": 25.0}
+Tool result convert_temperature {"status": "success", "celsius": 25.0, "fahrenheit": 77.0, "kelvin": 298.15}
+Tool call (advisor) select_advice {"celsius": 25.0, "humidity_percent": 33.9, "conditions": "Ceiling and visibility OK"}
+Tool result select_advice {"status": "no_match", "message": "No matching advice is available. The dataset has no category for ceiling and visibility ok."}
 
 Orchestrator reply
 **Sydney, New South Wales, Australia**
 
-- **Air temperature** 23 °C, 73.4 °F, 296.15 K
-- **Relative humidity** 53.3%
+- **Air temperature** 25 °C, 77 °F, 298.15 K
+- **Relative humidity** 33.9% (estimated from dew point)
 - **Conditions** Ceiling and visibility OK
-- **Observation time** 2026-12-09T21:30:00+00:00
+- **Observation time** 2026-12-10T00:00:00+00:00
 - **Observing station** Sydney Intl, NS, AU (YSSY, 9.2 km from city centre)
 - **Source** [NOAA Aviation Weather Center METAR YSSY](https://aviationweather.gov/api/site/metar?ids=YSSY&format=json)
 
 **Advice from the synthetic mock dataset**
-No matching advice is available.
+No matching advice is available. The dataset has no category for ceiling and visibility ok.
 
-**Limitations**
-- Relative humidity is estimated from the station's air temperature and dew point.
+**Clothing suggestion**
+This suggestion uses the reported observation.
+For Sydney in early December, you might experience warm early summer conditions, so wear lightweight and breathable clothing like t-shirts and shorts. Bring a light layer for the evening or breezy coastal areas.
 
-
-Prompt: Now check London, UK.
-Tool call (researcher) get_station_observation {"location": {"city": "London", "region": null, "country": "United Kingdom", "country_code": "GB"}}
-Observed METAR EGLC | METAR EGLC 092120Z AUTO 26010KT 9999 -RA OVC014 12/10 Q1022
-Tool call (converter) convert_temperature {"celsius": 12.0}
-Tool result convert_temperature {"status": "success", "celsius": 12.0, "fahrenheit": 53.6, "kelvin": 285.15}
-Tool call (advisor) select_advice {"celsius": 12.0, "humidity_percent": 87.6, "conditions": "Rain"}
-Tool result select_advice {"status": "match", "row": 10, "advisory": "Cool to mild and wet. Wear a waterproof jacket and carry an umbrella."}
+Prompt: Springfield
 
 Orchestrator reply
-**London, United Kingdom**
+Which Springfield? Please provide a state, province, or country.
 
-- **Air temperature** 12 °C, 53.6 °F, 285.15 K
-- **Relative humidity** 87.6%
-- **Conditions** Rain
-- **Observation time** 2026-12-09T21:20:00+00:00
-- **Observing station** London City Arpt, EN, GB (EGLC, 12.5 km from city centre)
-- **Source** [NOAA Aviation Weather Center METAR EGLC](https://aviationweather.gov/api/site/metar?ids=EGLC&format=json)
+Controlled missing observation | weather lookup fixture | live Gemini clothing suggestion
+
+Prompt: Check Vancouver, British Columbia, Canada.
+Tool call (researcher) read_station_observation {}
+
+Orchestrator reply
+**Vancouver, British Columbia, Canada**
+
+- **Air temperature** Unavailable. Fahrenheit and Kelvin unavailable.
+- **Relative humidity** Unavailable
+- **Conditions** Unavailable
+- **Observation time** Unavailable
+- **Sources** Unavailable
 
 **Advice from the synthetic mock dataset**
-Cool to mild and wet. Wear a waterproof jacket and carry an umbrella.
+Dataset advice is unavailable because one or more weather readings are missing.
+
+**Clothing suggestion**
+This is a seasonal estimate for the location. Conditions today may differ.
+Consider bringing a warm, waterproof coat and sturdy footwear for December in Vancouver, as winter weather is typically cool and rainy. Layering with a sweater and long pants will help you stay comfortable while exploring the city.
 
 **Limitations**
-- Relative humidity is estimated from the station's air temperature and dew point.
-
-
-Prompt: What is the weather like?
-
-Orchestrator reply
-Could you please specify the city and location you would like the weather for?
-
-
-Prompt: What is the weather in Springfield?
-
-Orchestrator reply
-Which Springfield? Please provide a state or country.
+- The test weather lookup supplied no observation.

@@ -1,8 +1,9 @@
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase, TestCase
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import httpx
 from google.adk.models.base_llm import BaseLlm
@@ -14,7 +15,7 @@ from google.genai.errors import ClientError
 
 from weather_assistant import advice
 from weather_assistant.agent import LocationDecision, build_agent
-from weather_assistant.research import ResearchAgent, research_instruction, validated_reading
+from weather_assistant.research import ResearchAgent, research_instruction, station_researcher, validated_reading
 from weather_assistant.stations import matching_city, nearest_observation, relative_humidity, weather_conditions
 from weather_assistant.temperature import convert_temperature
 
@@ -40,10 +41,14 @@ class ToolTests(TestCase):
         self.assertEqual(boundary["advisory"], rows[9]["advisory"])
         self.assertNotEqual(rows[9]["humidity"], 72)
         self.assertEqual(advice.select_advice(40, 50, "sunny")["status"], "match")
-        self.assertEqual(advice.select_advice(40.01, 50, "sunny")["status"], "no_match")
+        too_hot = advice.select_advice(40.01, 50, "sunny")
+        self.assertEqual(too_hot["status"], "no_match")
+        self.assertIn("covers 40.01 °C", too_hot["message"])
 
     def test_unsupported_condition_and_unreadable_file(self):
-        self.assertEqual(advice.select_advice(20, 50, "overcast"), {"status": "no_match"})
+        cloudy = advice.select_advice(20, 50, "overcast")
+        self.assertEqual(cloudy["status"], "no_match")
+        self.assertIn("no category for overcast", cloudy["message"])
         with patch.object(advice, "DATASET_PATH", Path("missing-weather-dataset.json")):
             self.assertEqual(advice.select_advice(20, 50, "clear skies")["status"], "error")
 
@@ -116,6 +121,27 @@ class SearchFixture(BaseLlm):
         )
 
 
+class StationFixture(BaseLlm):
+    calls: int = 0
+    skip_lookup: bool = False
+
+    async def generate_content_async(self, llm_request, stream=False):
+        self.calls += 1
+        if self.skip_lookup:
+            yield LlmResponse(
+                content=types.Content(role="model", parts=[types.Part(text='{"temperature_celsius": 42}')]),
+            )
+            return
+        tools = {
+            declaration.name for tool in llm_request.config.tools
+            for declaration in tool.function_declarations or []
+        }
+        assert tools == {"read_station_observation"}
+        assert "Station research" in str(llm_request.config.system_instruction)
+        call = types.FunctionCall(name="read_station_observation", args={})
+        yield LlmResponse(content=types.Content(role="model", parts=[types.Part(function_call=call)]))
+
+
 async def location_fixture(request, pending, model):
     if "London" in request:
         return LocationDecision(city="London", country="United Kingdom")
@@ -128,7 +154,7 @@ async def location_fixture(request, pending, model):
     return LocationDecision(clarification="Which city and country should I check?")
 
 
-def controlled_agent(**cities):
+def controlled_agent(*, dataset_only=True, **cities):
     return build_agent(
         researcher=ResearchAgent(
             name="researcher",
@@ -138,6 +164,7 @@ def controlled_agent(**cities):
             tools=[google_search],
         ),
         location_resolver=location_fixture,
+        dataset_only=dataset_only,
     )
 
 
@@ -176,7 +203,7 @@ class WorkflowTests(IsolatedAsyncioTestCase):
             self.assertIn(value, first)
         self.assertIn(now[:19], first)
         for value in ("Sydney, Australia", "77 °F", "298.15 K", "47%", "Overcast",
-                      "weather.example.test/sydney", "No matching advice"):
+                      "weather.example.test/sydney", "no category for overcast"):
             self.assertIn(value, second)
         self.assertNotIn("weather.example.test/london", second)
         self.assertEqual(self.tool_calls(sydney)[0][2], {"celsius": 25})
@@ -198,7 +225,7 @@ class WorkflowTests(IsolatedAsyncioTestCase):
             events = await runner.run_debug("London, UK", quiet=True)
         self.assertFalse(self.tool_calls(events))
         answer = self.final_answer(events)
-        for value in ("Fog", "omitted temperature and humidity", "Advice is unavailable",
+        for value in ("Fog", "omitted temperature and humidity", "Dataset advice is unavailable",
                       "weather.example.test/london"):
             self.assertIn(value, answer)
 
@@ -236,16 +263,82 @@ class WorkflowTests(IsolatedAsyncioTestCase):
                 "obsTime": observed_at.timestamp(), "temp": 10, "dewp": 8, "wxString": "-RA",
             }])
 
-        with patch.dict("os.environ", {"WEATHER_SOURCE": "station"}), patch(
+        model = StationFixture(model="gemini-3.5-flash-lite")
+        agent = build_agent(researcher=station_researcher(model), location_resolver=location_fixture)
+        with patch(
             "weather_assistant.stations.httpx.AsyncClient",
             side_effect=lambda **kwargs: original_client(transport=httpx.MockTransport(fixture), **kwargs),
         ):
-            async with InMemoryRunner(agent=build_agent(location_resolver=location_fixture)) as runner:
+            async with InMemoryRunner(agent=agent) as runner:
                 events = await runner.run_debug("London, UK", quiet=True)
+                repeated = await runner.run_debug("Check London again.", quiet=True)
 
-        self.assertEqual([name for _, name, _ in self.tool_calls(events)],
-                         ["get_station_observation", "convert_temperature", "select_advice"])
+        expected = ["read_station_observation", "convert_temperature", "select_advice"]
+        for result in (events, repeated):
+            self.assertEqual([name for _, name, _ in self.tool_calls(result)], expected)
+        self.assertEqual(model.calls, 2)
         answer = self.final_answer(events)
-        for value in ("10 °C", "50 °F", "283.15 K", "87.4%", "Rain", "Heathrow",
+        for value in ("10 °C", "50 °F", "283.15 K", "87.4% (estimated from dew point)", "Rain", "Heathrow",
                       observed_at.isoformat(), "ids=EGLL", "waterproof jacket"):
             self.assertIn(value, answer)
+
+    async def test_station_research_ignores_model_prose_without_a_tool_result(self):
+        model = StationFixture(model="gemini-3.5-flash-lite", skip_lookup=True)
+        agent = build_agent(
+            researcher=station_researcher(model), location_resolver=location_fixture, dataset_only=True,
+        )
+        async with InMemoryRunner(agent=agent) as runner:
+            events = await runner.run_debug("London, UK", quiet=True)
+
+        self.assertFalse(self.tool_calls(events))
+        answer = self.final_answer(events)
+        self.assertIn("did not retrieve a station observation", answer)
+        self.assertIn("Dataset advice is unavailable", answer)
+        self.assertNotIn("42", answer)
+
+    async def test_clothing_suggestions_use_observations_or_season_as_available(self):
+        agent = controlled_agent(
+            dataset_only=False,
+            London=None,
+            Sydney={"temperature_celsius": 24, "humidity_percent": 47, "conditions": "Overcast"},
+            Springfield={"temperature_celsius": 10, "humidity_percent": 72, "conditions": "Rain"},
+        )
+        generate = AsyncMock(side_effect=[
+            SimpleNamespace(text="A coat and layers may be useful in London at this time of year."),
+            SimpleNamespace(text="Wear a breathable shirt and carry a light layer."),
+        ])
+        with patch.object(advice, "genai") as genai:
+            genai.Client.return_value.aio.__aenter__.return_value.models.generate_content = generate
+            async with InMemoryRunner(agent=agent) as runner:
+                london = self.final_answer(await runner.run_debug("London, UK", quiet=True))
+                sydney = self.final_answer(await runner.run_debug("Now check Sydney, Australia.", quiet=True))
+                await runner.run_debug("Springfield", quiet=True)
+                springfield = self.final_answer(await runner.run_debug("Illinois", quiet=True))
+
+        self.assertIn("Conditions today may differ", london)
+        self.assertIn("A coat and layers may be useful", london)
+        self.assertIn("Air temperature** Unavailable", london)
+        self.assertIn("This suggestion uses the reported observation.", sydney)
+        self.assertIn("Wear a breathable shirt", sydney)
+        self.assertIn("waterproof jacket", springfield)
+        self.assertNotIn("Clothing suggestion", springfield)
+
+        london_input, sydney_input = [json.loads(call.kwargs["contents"]) for call in generate.await_args_list]
+        self.assertEqual(london_input["location"]["city"], "London")
+        self.assertIsNone(london_input["temperature_celsius"])
+        self.assertTrue(london_input["date_utc"])
+        self.assertEqual(sydney_input["temperature_celsius"], 24)
+        self.assertEqual(sydney_input["conditions"], "Overcast")
+
+    async def test_clothing_suggestion_still_available_if_gemini_fails(self):
+        agent = controlled_agent(dataset_only=False, London={"conditions": "Fog"})
+        with patch.object(advice, "genai") as genai:
+            client = genai.Client.return_value.aio.__aenter__.return_value
+            client.models.generate_content = AsyncMock(side_effect=ClientError(429, {
+                "error": {"code": 429, "status": "RESOURCE_EXHAUSTED"},
+            }))
+            async with InMemoryRunner(agent=agent) as runner:
+                answer = self.final_answer(await runner.run_debug("London, UK", quiet=True))
+
+        self.assertIn("Location-specific suggestions are unavailable", answer)
+        self.assertIn("Wear layers you can add or remove", answer)
