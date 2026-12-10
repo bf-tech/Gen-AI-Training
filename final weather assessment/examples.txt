@@ -1,0 +1,52 @@
+Final Weather Assessment | 2026-12-09T21:14:17-05:00
+Four prompts in the same ADK session with live Gemini. The first two use NOAA.
+
+1. Live observation
+Prompt: What is the current weather and what should I wear in Toronto, Ontario, Canada?
+Agents: orchestrator → researcher → converter → advisor
+
+**Toronto, Ontario, Canada**
+- Temperature: 5 °C, 41 °F, 278.15 K
+- Relative humidity: 80.9% (estimated from dew point)
+- Conditions: Clear skies
+- Observation time: 2026-12-10T02:00:00+00:00
+- Source: [NOAA METAR CYTZ](https://aviationweather.gov/api/site/metar?ids=CYTZ&format=json)
+
+**Advice from the synthetic dataset**
+Cold but sunny. Wear a coat and consider layers that can be removed as it warms.
+
+2. Live observation
+Prompt: Now check Sydney, Australia.
+Agents: orchestrator → researcher → converter → advisor
+
+**Sydney, New South Wales, Australia**
+- Temperature: 25 °C, 77 °F, 298.15 K
+- Relative humidity: 41.4% (estimated from dew point)
+- Conditions: Ceiling and visibility OK
+- Observation time: 2026-12-10T02:00:00+00:00
+- Source: [NOAA METAR YSSY](https://aviationweather.gov/api/site/metar?ids=YSSY&format=json)
+
+No matching advice is available in the synthetic dataset.
+
+**Clothing suggestion based on the observation**
+Wear a breathable shirt with shorts or light trousers.
+
+3. Seasonal estimate
+Prompt: What should I pack for Vancouver, Canada, in December? Use typical seasonal weather.
+Agents: orchestrator → advisor
+
+**Vancouver, British Columbia, Canada**
+Typical weather for December.
+
+**Seasonal clothing estimate**
+Conditions on the day may differ. Consider a waterproof hooded parka paired with thermal layers for the chilly, wet winter climate of coastal British Columbia. Sturdy waterproof footwear and a warm scarf are also essential for navigating rainy December days.
+
+4. Seasonal estimate
+Prompt: What should I pack for Sydney, Australia, in July? Use typical seasonal weather.
+Agents: orchestrator → advisor
+
+**Sydney, New South Wales, Australia**
+Typical weather for July.
+
+**Seasonal clothing estimate**
+Conditions on the day may differ. Consider wearing a warm wool coat paired with a scarf and trousers for the chilly winter climate of Sydney in July. Layer with a sweater or fleece underneath since the Southern Hemisphere experiences cooler temperatures during this period.

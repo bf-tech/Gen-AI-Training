@@ -27,11 +27,13 @@ SKY_COVER = {
 
 
 def normalized(text: str) -> str:
+    """Compare place names without differences in capitalization or accents."""
     decomposed = unicodedata.normalize("NFKD", text.casefold())
     return " ".join("".join(c for c in decomposed if not unicodedata.combining(c)).split())
 
 
 def matching_city(results: list[dict], location: dict) -> tuple[dict | None, bool]:
+    """Use the requested region and country to distinguish cities with the same name."""
     city = normalized(location["city"])
     region = normalized(location.get("region") or "")
     country = normalized(location.get("country") or "")
@@ -55,6 +57,7 @@ def matching_city(results: list[dict], location: dict) -> tuple[dict | None, boo
 
 
 def station_distance(lat: float, lon: float, station_lat: float, station_lon: float) -> float:
+    """Measure the distance along the Earth's surface in kilometres."""
     delta_lat = math.radians(station_lat - lat)
     delta_lon = math.radians(station_lon - lon)
     haversine = math.sin(delta_lat / 2) ** 2 + (
@@ -66,6 +69,7 @@ def station_distance(lat: float, lon: float, station_lat: float, station_lon: fl
 def nearest_observation(
     rows: list[dict], lat: float, lon: float, now: datetime,
 ) -> tuple[dict, datetime, float] | None:
+    """Find a fresh nearby report, preferring stations with complete readings."""
     candidates = []
     for row in rows:
         try:
@@ -94,6 +98,7 @@ def nearest_observation(
 
 
 def relative_humidity(temperature: float | None, dew_point: float | None) -> float | None:
+    """Estimate humidity from temperature and dew point in the same report."""
     if temperature is None or dew_point is None or dew_point > temperature + 0.5:
         return None
     vapor_exponent = 17.67 * dew_point / (dew_point + 243.5)
@@ -102,6 +107,7 @@ def relative_humidity(temperature: float | None, dew_point: float | None) -> flo
 
 
 def weather_conditions(row: dict) -> str | None:
+    """Read reported weather first, then fall back to reported cloud cover."""
     weather = (row.get("wxString") or "").split()
     if weather:
         return ", ".join(PRESENT_WEATHER.get(code.lstrip("+-"), f"METAR code {code}") for code in weather)
@@ -113,12 +119,14 @@ def weather_conditions(row: dict) -> str | None:
 
 
 def station_temperature(value: object) -> float | None:
+    """Drop missing values and station readings outside a plausible range."""
     if isinstance(value, (int, float)) and not isinstance(value, bool) and -100 <= value <= 75:
         return float(value)
     return None
 
 
 def has_complete_readings(record: dict) -> bool:
+    """Check whether this one station can supply everything the advisor needs."""
     temperature = station_temperature(record.get("temp"))
     dew_point = station_temperature(record.get("dewp"))
     return relative_humidity(temperature, dew_point) is not None and weather_conditions(record) is not None
@@ -135,9 +143,9 @@ async def get_station_observation(location: dict) -> dict:
             geocoding.raise_for_status()
             place, ambiguous = matching_city(geocoding.json().get("results", []), location)
             if ambiguous:
-                return {"clarification": f"Which {location['city']} do you mean? Please specify the region or country."}
+                return {"question": f"Which {location['city']} do you mean? Please specify the region or country."}
             if place is None:
-                return {"notes": ["The city could not be matched to the supplied region or country."]}
+                return {"note": "The city could not be matched to the supplied region or country."}
             lat, lon = float(place["latitude"]), float(place["longitude"])
             lat_delta = MAX_DISTANCE_KM / 111.2
             lon_delta = lat_delta / max(math.cos(math.radians(abs(lat) + lat_delta)), 0.01)
@@ -149,21 +157,20 @@ async def get_station_observation(location: dict) -> dict:
             response.raise_for_status()
             rows = [] if response.status_code == 204 else response.json()
     except (httpx.HTTPError, ValueError, KeyError, TypeError):
-        return {"notes": ["The city geocoding or NOAA station service did not return usable data."]}
+        return {"note": "The city geocoder or NOAA did not return usable data."}
 
     nearest = nearest_observation(rows, lat, lon, datetime.now(timezone.utc))
     if nearest is None:
-        return {"notes": [f"No fresh NOAA station observation was available within {MAX_DISTANCE_KM} km."]}
-    record, observed, distance = nearest
+        return {"note": f"No fresh NOAA station observation was available within {MAX_DISTANCE_KM} km."}
+    record, observed, _ = nearest
     station = record["icaoId"]
     temperature = station_temperature(record.get("temp"))
     humidity = relative_humidity(temperature, station_temperature(record.get("dewp")))
     return {
-        "temperature_celsius": temperature,
-        "humidity_percent": humidity,
+        "celsius": temperature,
+        "humidity": humidity,
         "conditions": weather_conditions(record),
         "observed_at": observed.isoformat(),
-        "station": {"id": station, "name": record.get("name"), "distance_km": round(distance, 1)},
-        "raw_metar": record.get("rawOb"),
-        "sources": [{"url": f"{METAR_URL}?ids={station}&format=json", "title": f"NOAA Aviation Weather Center METAR {station}"}],
+        "station": station,
+        "source": f"{METAR_URL}?ids={station}&format=json",
     }
